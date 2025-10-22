@@ -186,6 +186,106 @@ const COUNTRY_SEARCH_CONFIG = {
   },
 };
 
+const REGION_ALIASES = {
+  PL: {
+    dolnoslaskie: "DS",
+    "lower silesian voivodeship": "DS",
+    kujawskopomorskie: "KP",
+    "kujawsko pomorskie": "KP",
+    "cuyavian pomeranian voivodeship": "KP",
+    lubelskie: "LU",
+    "lublin voivodeship": "LU",
+    lubuskie: "LB",
+    "lubusz voivodeship": "LB",
+    lodzkie: "LD",
+    "lodz voivodeship": "LD",
+    malopolskie: "MA",
+    "lesser poland voivodeship": "MA",
+    mazowieckie: "MZ",
+    "masovian voivodeship": "MZ",
+    opolskie: "OP",
+    "opole voivodeship": "OP",
+    podkarpackie: "PK",
+    "subcarpathian voivodeship": "PK",
+    podlaskie: "PD",
+    "podlasie voivodeship": "PD",
+    pomorskie: "PM",
+    "pomeranian voivodeship": "PM",
+    slaskie: "SL",
+    "silesian voivodeship": "SL",
+    swietokrzyskie: "SK",
+    "holy cross voivodeship": "SK",
+    "warminsko mazurskie": "WN",
+    "warmian masurian voivodeship": "WN",
+    wielkopolskie: "WP",
+    "greater poland voivodeship": "WP",
+    zachodniopomorskie: "ZP",
+    "west pomeranian voivodeship": "ZP",
+  },
+  UA: {
+    "autonomous republic of crimea": "43",
+    crimea: "43",
+    "cherkasy oblast": "71",
+    "cherkaska oblast": "71",
+    "chernihiv oblast": "74",
+    "chernihivska oblast": "74",
+    "chernivtsi oblast": "77",
+    "chernivetska oblast": "77",
+    "dnipropetrovsk oblast": "12",
+    "dnipropetrovska oblast": "12",
+    "dnepropetrovsk oblast": "12",
+    "donetsk oblast": "14",
+    "donetska oblast": "14",
+    "ivano frankivsk oblast": "26",
+    "ivano-frankivsk oblast": "26",
+    "ivano-frankivska oblast": "26",
+    "kharkiv oblast": "63",
+    "kharkivska oblast": "63",
+    "kherson oblast": "65",
+    "khersonska oblast": "65",
+    "khmelnytskyi oblast": "68",
+    "khmelnytska oblast": "68",
+    "kirovohrad oblast": "35",
+    "kirovohradska oblast": "35",
+    "kyiv oblast": "32",
+    "kyivska oblast": "32",
+    "luhansk oblast": "09",
+    "luhanska oblast": "09",
+    "lviv oblast": "46",
+    "lvivska oblast": "46",
+    "mykolaiv oblast": "48",
+    "mykolaivska oblast": "48",
+    "odesa oblast": "51",
+    "odeska oblast": "51",
+    "odessa oblast": "51",
+    "poltava oblast": "53",
+    "poltavska oblast": "53",
+    "rivne oblast": "56",
+    "rivnenska oblast": "56",
+    "sumy oblast": "59",
+    "sumska oblast": "59",
+    "ternopil oblast": "61",
+    "ternopilska oblast": "61",
+    "vinnytsia oblast": "05",
+    "vinnytska oblast": "05",
+    "volyn oblast": "07",
+    "volynska oblast": "07",
+    "zakarpattia oblast": "21",
+    "zakarpatska oblast": "21",
+    "transcarpathia oblast": "21",
+    "zaporizhzhia oblast": "23",
+    "zaporizka oblast": "23",
+    "zaporozhye oblast": "23",
+    "zhytomyr oblast": "18",
+    "zhytomyrska oblast": "18",
+    "kyiv city": "30",
+    kyiv: "30",
+    "kyiv municipality": "30",
+    "sevastopol city": "40",
+    sevastopol: "40",
+  },
+};
+
 const ADDRESS_RESULT_TYPES = new Set([
   "street_address",
   "route",
@@ -502,7 +602,10 @@ function applyPlaceDetails(place) {
 
   const stateComponent = getComponent(place.address_components, componentMap.state);
   if (stateSelect) {
-    populateStateOptions(countrySelect?.value ?? "", stateComponent?.short_name);
+    populateStateOptions(countrySelect?.value ?? "", {
+      code: stateComponent?.short_name ?? "",
+      name: stateComponent?.long_name ?? "",
+    });
     stateSelect.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
@@ -606,7 +709,7 @@ function normalizePredictions(results, status) {
   return results;
 }
 
-function populateStateOptions(countryCode, selectedCode = "") {
+function populateStateOptions(countryCode, selection) {
   if (!stateSelect) {
     return;
   }
@@ -620,23 +723,40 @@ function populateStateOptions(countryCode, selectedCode = "") {
   placeholderOption.value = "";
   placeholderOption.textContent = placeholderText;
   placeholderOption.disabled = true;
-  placeholderOption.selected = !selectedCode;
   stateSelect.appendChild(placeholderOption);
+
+  const preferred = normalizeRegionSelection(selection, countryCode);
+  let matchedCode = "";
 
   regions.forEach(({ code, name }) => {
     const optionEl = document.createElement("option");
     optionEl.value = code;
     optionEl.textContent = name;
-    if (code === selectedCode) {
-      optionEl.selected = true;
-    }
     stateSelect.appendChild(optionEl);
+
+    if (!matchedCode) {
+      const optionLabelNormalized = normalizeRegionString(name);
+      if (preferred.code && code.toUpperCase() === preferred.code) {
+        matchedCode = code;
+      } else if (
+        preferred.name &&
+        (optionLabelNormalized === preferred.name ||
+          optionLabelNormalized.includes(preferred.name) ||
+          preferred.name.includes(optionLabelNormalized))
+      ) {
+        matchedCode = code;
+      }
+    }
   });
 
   stateSelect.disabled = regions.length === 0;
 
-  if (selectedCode && !regions.some((region) => region.code === selectedCode)) {
+  if (matchedCode) {
+    stateSelect.value = matchedCode;
+    placeholderOption.selected = false;
+  } else {
     stateSelect.selectedIndex = 0;
+    placeholderOption.selected = true;
   }
 }
 
@@ -1106,4 +1226,74 @@ function getCountrySearchConfig(countryCode) {
   }
 
   return COUNTRY_SEARCH_CONFIG[countryCode] ?? null;
+}
+
+function normalizeRegionSelection(selection, countryCode) {
+  if (!selection) {
+    return { code: "", name: "" };
+  }
+
+  if (typeof selection === "string") {
+    const normalizedString = normalizeRegionString(selection);
+    const aliasCode = lookupRegionAlias(countryCode, normalizedString);
+    return {
+      code: aliasCode || selection.toUpperCase(),
+      name: aliasCode ? "" : normalizedString,
+    };
+  }
+
+  let codeCandidate = (selection.code ?? "").toString();
+  let nameNormalized = normalizeRegionString(selection.name ?? "");
+
+  if (codeCandidate && !/^[A-Z0-9]{1,4}$/.test(codeCandidate)) {
+    nameNormalized = nameNormalized || normalizeRegionString(codeCandidate);
+    codeCandidate = "";
+  }
+
+  const aliasCode = nameNormalized
+    ? lookupRegionAlias(countryCode, nameNormalized)
+    : lookupRegionAlias(countryCode, normalizeRegionString(codeCandidate));
+
+  const code = (aliasCode || codeCandidate).toUpperCase();
+  const name = aliasCode ? "" : nameNormalized;
+
+  return { code, name };
+}
+
+function normalizeRegionString(value) {
+  if (!value) {
+    return "";
+  }
+
+  let normalized = value.toString();
+
+  if (normalized.normalize) {
+    normalized = normalized.normalize("NFD");
+    try {
+      normalized = normalized.replace(/\p{Diacritic}/gu, "");
+    } catch (error) {
+      normalized = normalized.replace(/[\u0300-\u036f]/g, "");
+    }
+  }
+
+  return normalized
+    .replace(/[’'`]/g, "")
+    .toLowerCase()
+    .replace(/[\s,-]+/g, " ")
+    .trim();
+}
+
+function lookupRegionAlias(countryCode, normalizedName) {
+  if (!normalizedName) {
+    return "";
+  }
+
+  const aliases = REGION_ALIASES[countryCode] ?? {};
+  for (const [alias, code] of Object.entries(aliases)) {
+    if (normalizeRegionString(alias) === normalizedName) {
+      return code;
+    }
+  }
+
+  return "";
 }
