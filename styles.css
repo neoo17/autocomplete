@@ -52,17 +52,17 @@ body {
   gap: 8px;
 }
 
-.field--address .address-input-wrapper {
+.field--lookup .address-input-wrapper {
   position: relative;
   display: flex;
   flex-direction: column;
 }
 
-.field--address input {
+.field--lookup input {
   padding-right: 48px;
 }
 
-.field--address .address-input-wrapper::after {
+.field--lookup .address-input-wrapper::after {
   content: "";
   position: absolute;
   right: 18px;
@@ -78,19 +78,23 @@ body {
 
 .suggestions {
   position: absolute;
-  top: calc(100% + 4px);
+  top: calc(100% + -4px);
   left: 0;
   right: 0;
   background: #ffffff;
-  border-radius: 20px;
+  border-radius: 14px;
   border: 1px solid rgba(0, 0, 0, 0.08);
   box-shadow: 0 20px 32px rgba(31, 41, 55, 0.12);
-  padding: 6px 0;
+  padding: 0 0 5px 0;
   margin: 0;
   list-style: none;
   max-height: 360px;
   overflow-y: auto;
   z-index: 10;
+}
+
+.suggestions:empty {
+  display: none;
 }
 
 .suggestion-item {
@@ -109,6 +113,19 @@ body {
 }
 
 .suggestion-item--loading:hover {
+  background: transparent;
+}
+
+.suggestion-item--hint {
+  cursor: default;
+  font-size: 13px;
+  color: #6b7391;
+  padding: 10px 18px 4px;
+  border-top: 1px solid rgba(0, 0, 0, 0.05);
+  pointer-events: none;
+}
+
+.suggestion-item--hint:hover {
   background: transparent;
 }
 
@@ -201,5 +218,29 @@ button[type="submit"]:active {
 
   .card h1 {
     font-size: 24px;
+  }
+}
+.field-row {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.field-row .field {
+  flex: 1 1 calc(50% - 8px);
+  min-width: 0;
+}
+
+.field-row .field input {
+  width: 100%;
+}
+
+.field-row .field label {
+  display: block;
+}
+
+@media (max-width: 640px) {
+  .field-row .field {
+    flex-basis: 100%;
   }
 }

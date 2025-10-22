@@ -18,19 +18,18 @@
               <option value="US" selected>United States</option>
               <option value="CA">Canada</option>
               <option value="PL">Poland</option>
-              <option value="UA" >Ukraine</option>
+              <option value="UA">Ukraine</option>
             </select>
           </div>
-          <div class="field field--address">
-            <label for="address">Street Address</label>
+          <div class="field field--lookup">
+            <label for="addressLookup">Address Lookup (Optional)</label>
             <div class="address-input-wrapper">
               <input
-                id="address"
-                name="address"
+                id="addressLookup"
+                name="addressLookup"
                 type="text"
-                placeholder="Start typing your address"
-                autocomplete="street-address"
-                required
+                placeholder="Type in your address to start searching."
+                autocomplete="off"
                 aria-autocomplete="list"
                 aria-controls="addressSuggestions"
                 aria-expanded="false"
@@ -46,15 +45,28 @@
               ></ul>
             </div>
           </div>
-          <div class="field">
-            <label for="address2">Apartment, suite, etc. (optional)</label>
-            <input
-              id="address2"
-              name="address2"
-              type="text"
-              placeholder="Apartment or Unit No"
-              autocomplete="address-line2"
-            />
+          <div class="field-row">
+            <div class="field">
+              <label for="address">Street Address</label>
+              <input
+                id="address"
+                name="address"
+                type="text"
+                placeholder="Street Address"
+                autocomplete="address-line1"
+                required
+              />
+            </div>
+            <div class="field">
+              <label for="address2">Apartment, suite, etc. (optional)</label>
+              <input
+                id="address2"
+                name="address2"
+                type="text"
+                placeholder="Apartment or Unit No"
+                autocomplete="address-line2"
+              />
+            </div>
           </div>
           <div class="field">
             <label for="city">City</label>

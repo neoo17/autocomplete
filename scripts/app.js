@@ -1,4 +1,5 @@
-const addressInput = document.querySelector("#address");
+const lookupInput = document.querySelector("#addressLookup");
+const streetInput = document.querySelector("#address");
 const countrySelect = document.querySelector("#country");
 const address2Input = document.querySelector("#address2");
 const cityInput = document.querySelector("#city");
@@ -306,7 +307,7 @@ const componentMap = {
 
 function initAutocomplete() {
   const hasPlacesLib = Boolean(window.google?.maps?.places);
-  if (!addressInput || !hasPlacesLib) {
+  if (!lookupInput || !hasPlacesLib) {
     return;
   }
 
@@ -314,10 +315,10 @@ function initAutocomplete() {
   placesService = new google.maps.places.PlacesService(document.createElement("div"));
   sessionToken = createSessionToken();
 
-  addressInput.addEventListener("input", handleAddressInput);
-  addressInput.addEventListener("keydown", handleAddressKeydown);
-  addressInput.addEventListener("focus", handleAddressFocus);
-  addressInput.addEventListener("blur", handleAddressBlur);
+  lookupInput.addEventListener("input", handleLookupInput);
+  lookupInput.addEventListener("keydown", handleLookupKeydown);
+  lookupInput.addEventListener("focus", handleLookupFocus);
+  lookupInput.addEventListener("blur", handleLookupBlur);
 
   populateStateOptions(countrySelect?.value ?? "");
 
@@ -329,8 +330,8 @@ function initAutocomplete() {
       populateStateOptions(selectedCountry);
       updatePreview();
       sessionToken = createSessionToken();
-      if (addressInput.value.trim().length >= 3) {
-        fetchPredictions(addressInput.value.trim());
+      if (lookupInput.value.trim().length >= 3) {
+        fetchPredictions(lookupInput.value.trim());
       } else {
         hideSuggestions();
       }
@@ -338,7 +339,7 @@ function initAutocomplete() {
   }
 }
 
-function handleAddressInput(event) {
+function handleLookupInput(event) {
   if (suppressPredictionFetch) {
     suppressPredictionFetch = false;
     updatePreview();
@@ -362,7 +363,7 @@ function handleAddressInput(event) {
   }, 200);
 }
 
-function handleAddressKeydown(event) {
+function handleLookupKeydown(event) {
   if (suggestionsList.hidden || predictions.length === 0) {
     return;
   }
@@ -393,13 +394,13 @@ function handleAddressKeydown(event) {
   }
 }
 
-function handleAddressFocus() {
-  if (predictions.length > 0) {
-    showSuggestions();
-  }
+function handleLookupFocus() {
+  suggestionsList.innerHTML = "";
+  suggestionsList.appendChild(createSuggestionsHint());
+  showSuggestions();
 }
 
-function handleAddressBlur() {
+function handleLookupBlur() {
   window.setTimeout(hideSuggestions, 150);
 }
 
@@ -512,6 +513,7 @@ function renderSuggestions() {
     fragment.appendChild(item);
   });
 
+  fragment.appendChild(createSuggestionsHint());
   suggestionsList.appendChild(fragment);
   setActivePrediction(activeIndex, { scroll: false });
   showSuggestions();
@@ -523,7 +525,13 @@ function selectPrediction(index) {
     return;
   }
 
-  addressInput.value = prediction.description;
+  streetInput.value = prediction.description;
+  streetInput.dispatchEvent(new Event("input", { bubbles: true }));
+  suppressPredictionFetch = true;
+  if (lookupInput) {
+    lookupInput.value = "";
+    lookupInput.dispatchEvent(new Event("input", { bubbles: true }));
+  }
   hideSuggestions();
   fetchPlaceDetails(prediction.place_id);
 }
@@ -583,10 +591,14 @@ function applyPlaceDetails(place) {
   }
 
   const primaryAddress = buildStreetAddress(place.address_components);
-  suppressPredictionFetch = true;
-  addressInput.value =
-    primaryAddress || place.formatted_address || addressInput.value;
-  addressInput.dispatchEvent(new Event("input", { bubbles: true }));
+  streetInput.value = primaryAddress || place.formatted_address || streetInput.value;
+  streetInput.dispatchEvent(new Event("input", { bubbles: true }));
+
+  if (lookupInput) {
+    suppressPredictionFetch = true;
+    lookupInput.value = "";
+    lookupInput.dispatchEvent(new Event("input", { bubbles: true }));
+  }
 
   const countryComponent = getComponent(place.address_components, componentMap.country);
   if (countryComponent?.short_name && countrySelect) {
@@ -628,7 +640,9 @@ function setActivePrediction(index, options = { scroll: true }) {
 
   activeIndex = index;
 
-  const items = suggestionsList.querySelectorAll(".suggestion-item");
+  const items = suggestionsList.querySelectorAll(
+    ".suggestion-item:not(.suggestion-item--hint)"
+  );
 
   items.forEach((item, idx) => {
     const isActive = idx === activeIndex;
@@ -638,23 +652,31 @@ function setActivePrediction(index, options = { scroll: true }) {
     }
   });
 
+  if (!lookupInput) {
+    return;
+  }
+
   if (activeIndex >= 0) {
-    addressInput.setAttribute("aria-activedescendant", `addressSuggestion-${activeIndex}`);
+    lookupInput.setAttribute("aria-activedescendant", `addressSuggestion-${activeIndex}`);
   } else {
-    addressInput.removeAttribute("aria-activedescendant");
+    lookupInput.removeAttribute("aria-activedescendant");
   }
 }
 
 function showSuggestions() {
   suggestionsList.hidden = false;
-  addressInput.setAttribute("aria-expanded", "true");
+  if (lookupInput) {
+    lookupInput.setAttribute("aria-expanded", "true");
+  }
 }
 
 function hideSuggestions() {
   suggestionsList.innerHTML = "";
   suggestionsList.hidden = true;
-  addressInput.setAttribute("aria-expanded", "false");
-  addressInput.removeAttribute("aria-activedescendant");
+  if (lookupInput) {
+    lookupInput.setAttribute("aria-expanded", "false");
+    lookupInput.removeAttribute("aria-activedescendant");
+  }
   predictions = [];
   activeIndex = -1;
   updatePreview();
@@ -808,6 +830,15 @@ function getStatePlaceholder(countryCode) {
   return "Select a state or province";
 }
 
+function createSuggestionsHint() {
+  const hintItem = document.createElement("li");
+  hintItem.className = "suggestion-item suggestion-item--hint";
+  hintItem.setAttribute("role", "presentation");
+  hintItem.setAttribute("aria-hidden", "true");
+  hintItem.textContent = "Can't find your address? Enter address manually.";
+  return hintItem;
+}
+
 function buildStreetAddress(components) {
   const streetNumber =
     getComponent(components, "street_number")?.short_name ??
@@ -836,7 +867,7 @@ function buildStreetAddress(components) {
 function formatFullAddress() {
   const segments = [];
 
-  const street = (addressInput?.value ?? "").trim();
+  const street = (streetInput?.value ?? "").trim();
   const unit = (address2Input?.value ?? "").trim();
   if (street) {
     segments.push(street);
@@ -865,7 +896,8 @@ function updatePreview() {
 }
 
 [
-  addressInput,
+  lookupInput,
+  streetInput,
   address2Input,
   cityInput,
   stateSelect,
@@ -980,12 +1012,12 @@ function getSuggestionDisplayText(prediction) {
     : undefined;
 
   if (typeof prediction.localizedDescription === "string") {
-    return prediction.localizedDescription;
+    return stripCountryFromText(prediction.localizedDescription);
   }
 
   if (typeof cached === "string" && cached.trim()) {
     prediction.localizedDescription = cached;
-    return cached;
+    return stripCountryFromText(cached);
   }
 
   const description = prediction.description ?? "";
@@ -996,7 +1028,7 @@ function getSuggestionDisplayText(prediction) {
     .filter(Boolean)
     .join(" ");
 
-  return fallback;
+  return stripCountryFromText(fallback);
 }
 
 function showSuggestionsLoading() {
@@ -1005,13 +1037,12 @@ function showSuggestionsLoading() {
   }
 
   suggestionsList.innerHTML = "";
-  const loadingItem = document.createElement("li");
-  loadingItem.className = "suggestion-item suggestion-item--loading";
-  loadingItem.textContent = "Loading suggestions…";
-  suggestionsList.appendChild(loadingItem);
+  suggestionsList.appendChild(createSuggestionsHint());
   suggestionsList.hidden = false;
-  addressInput.setAttribute("aria-expanded", "true");
-  addressInput.removeAttribute("aria-activedescendant");
+  if (lookupInput) {
+    lookupInput.setAttribute("aria-expanded", "true");
+    lookupInput.removeAttribute("aria-activedescendant");
+  }
 }
 
 function formatAddressFromComponents(components) {
@@ -1027,7 +1058,6 @@ function formatAddressFromComponents(components) {
   const postal =
     postalComponent?.short_name ?? postalComponent?.long_name ?? "";
   const countryShort = countryComponent?.short_name ?? "";
-  const countryLong = countryComponent?.long_name ?? "";
 
   const segments = [];
   if (streetLine) {
@@ -1053,14 +1083,6 @@ function formatAddressFromComponents(components) {
 
   if (tailParts.length) {
     segments.push(tailParts.join(" "));
-  }
-
-  if (countryShort === "US") {
-    segments.push("United States");
-  } else if (countryShort === "CA") {
-    segments.push("Canada");
-  } else if (countryLong) {
-    segments.push(countryLong);
   }
 
   return segments.join(", ");
@@ -1296,4 +1318,35 @@ function lookupRegionAlias(countryCode, normalizedName) {
   }
 
   return "";
+}
+
+function stripCountryFromText(value) {
+  if (!value) {
+    return "";
+  }
+
+  const text = value.trim();
+  if (!text) {
+    return "";
+  }
+
+  const countryNames = [
+    "united states",
+    "usa",
+    "canada",
+    "poland",
+    "ukraine",
+  ];
+
+  const parts = text.split(",");
+  while (parts.length > 1) {
+    const tail = parts[parts.length - 1].trim().toLowerCase();
+    if (countryNames.includes(tail)) {
+      parts.pop();
+    } else {
+      break;
+    }
+  }
+
+  return parts.join(", ");
 }
